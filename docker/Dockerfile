@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-jazzy-ros-gz \
         ros-jazzy-teleop-twist-keyboard \
         ros-jazzy-plotjuggler-ros \
+        ros-jazzy-angles \
     && rm -rf /var/lib/apt/lists/*
 
 RUN if [ ! -d /etc/ros/rosdep/sources.list.d ] || [ -z "$(ls -A /etc/ros/rosdep/sources.list.d 2>/dev/null)" ]; then \
