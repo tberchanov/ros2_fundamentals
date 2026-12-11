@@ -1,26 +1,37 @@
 # ROS 2 Fundamentals: labs on ROS 2 Jazzy and Gazebo Harmonic
 
-Labs on ROS 2 fundamentals: a custom URDF robot, lidar and IMU noise modeling
-and validation against ground truth, wheel odometry, Gazebo sensors and
+Labs on ROS 2 fundamentals: SLAM and localization with an EKF, slam_toolbox
+and AMCL, a custom URDF robot, lidar and IMU noise modeling and validation
+against ground truth, wheel odometry, Gazebo sensors and
 bridges, and pub/sub nodes in Python and C++. All labs run in a Dockerized
 ROS 2 Jazzy workspace (Ubuntu 24.04) with GUI passthrough for Gazebo, RViz
 and rqt.
 
 <table>
   <tr>
-    <td align="center" width="25%">
+    <td align="center" width="33%">
+      <a href="#slam-and-localization-ekf-slam_toolbox-and-amcl-lab-3"><img src="docs/images/lab03-map-graph.png" alt="RViz: the map and the pose graph after one loop" width="100%"></a><br>
+      <sub>SLAM map and pose graph (Lab 3)</sub>
+    </td>
+    <td align="center" width="33%">
+      <a href="#slam-and-localization-ekf-slam_toolbox-and-amcl-lab-3"><img src="docs/images/lab03-amcl.png" alt="AMCL particle clouds along the loop" width="100%"></a><br>
+      <sub>AMCL on the saved map (Lab 3)</sub>
+    </td>
+    <td align="center" width="33%">
       <a href="#custom-robot-lidar-imu-and-sensor-noise-lab-2"><img src="docs/images/lab02-rviz.png" alt="RViz: custom robot with TF and /odom arrows" width="100%"></a><br>
       <sub>Custom URDF robot (Lab 2)</sub>
     </td>
-    <td align="center" width="25%">
+  </tr>
+  <tr>
+    <td align="center" width="33%">
       <a href="#custom-robot-lidar-imu-and-sensor-noise-lab-2"><img src="docs/images/lab02-gz-scan.png" alt="Gazebo: lidar rays hit the walls" width="100%"></a><br>
       <sub>Lidar with sensor noise (Lab 2)</sub>
     </td>
-    <td align="center" width="25%">
+    <td align="center" width="33%">
       <a href="#wheel-odometry-husky-driven-from-ros-2-lab-1"><img src="ros2_ws/src/wheel_odometry/docs/gazebo_husky.png" alt="Gazebo: Husky robot" width="100%"></a><br>
       <sub>Husky wheel odometry (Lab 1)</sub>
     </td>
-    <td align="center" width="25%">
+    <td align="center" width="33%">
       <a href="#gazebo-falling-box--sensor-bridge"><img src="docs/images/gazebo-falling-box.png" alt="Gazebo: falling box with barometer" width="100%"></a><br>
       <sub>Gazebo sensor bridge</sub>
     </td>
@@ -29,14 +40,15 @@ and rqt.
 
 ## Clone
 
-This repository has a git submodule: `ros2_ws/src/lab-02-custom-robot-tberchanov`.
-Clone the repository and the submodule with one command:
+This repository has two git submodules: `ros2_ws/src/lab-02-custom-robot-tberchanov`
+and `ros2_ws/src/lab-03-slam-integration-tberchanov`. Clone the repository and the
+submodules with one command:
 
 ```bash
 git clone --recurse-submodules git@github.com:tberchanov/ros2_fundamentals.git
 ```
 
-If you cloned without `--recurse-submodules`, the submodule directory is
+If you cloned without `--recurse-submodules`, the submodule directories are
 empty. To get the submodule code, run:
 
 ```bash
@@ -52,6 +64,52 @@ git config submodule.recurse true
 > [!NOTE]
 > Run the commands in the lab sections inside the container, in `/ros2_ws`.
 > To start the container and build the workspace, see [Quick start](#quick-start).
+
+## SLAM and localization: EKF, slam_toolbox and AMCL (Lab 3)
+
+The Husky drives one scripted loop around an island in a 14 × 10 m room.
+`robot_localization` fuses the wheel odometry with the gyroscope, slam_toolbox
+maps the room, and AMCL localizes on the saved map. Each estimate is recorded
+in a rosbag and compared with the ground truth by ATE.
+
+```bash
+ros2 launch slam_integration slam.launch.py ekf_config:=ekf_vxvy.yaml            # map the room
+ros2 launch slam_integration slam_localize.launch.py ekf_config:=ekf_vxvy.yaml   # AMCL on the saved map
+```
+
+<img src="docs/images/lab03-map-graph.png" alt="RViz: the map and the pose graph after one loop around the island" width="700">
+
+The map and the pose graph of slam_toolbox after one loop.
+
+<img src="docs/images/lab03-odom-ekf-truth.png" alt="RViz: blue true path is a rectangle, red /odom and green EKF paths cut through the island" width="700">
+
+One loop. Blue is the truth, red is the wheel odometry, green is the EKF. The
+wheels slip in each turn, so `/odom` sees each 90° corner as about 108°, and
+its path cuts through the island.
+
+<img src="docs/images/lab03-ate-paths.png" alt="Paths of /odom, the EKF and slam_toolbox against the truth for three EKF configurations" width="900">
+
+The same loop with three EKF configurations. slam_toolbox stays on the truth
+with raw odometry (left) and with fused velocity (right). With fused x, y
+(middle), the position and the heading do not agree, the scan matcher fails,
+and the map breaks.
+
+<img src="docs/images/lab03-amcl.png" alt="AMCL particle clouds and their weighted means along the loop; error and sigma over time" width="900">
+
+AMCL on the saved map: the particle clouds along the loop, and the error over
+time. The error peaks just before each corner, where only the far walls fix
+the position along the side.
+
+Key results (ATE, one loop):
+
+- **Wheel odometry:** 2.97 m. The heading is 78° off at the end of the loop.
+- **EKF:** 2.96 m with x, y from `/odom` (the filter copies the position), and
+  0.89 m with vx, vy (the position follows the gyroscope heading).
+- **slam_toolbox:** 0.04 m with raw odometry or vx, vy; 1.64 m with x, y.
+- **AMCL:** 0.11 m on the saved map.
+
+The full report, with all the measurements and the run instructions, is in
+the [lab repository](https://github.com/Autonomous-Intelligence-Group/lab-03-slam-integration-tberchanov#report).
 
 ## Custom robot: lidar, IMU and sensor noise (Lab 2)
 
@@ -228,6 +286,10 @@ run `docker compose build` again to apply the changes.
 ├── docs/images/                  # screenshots for this README
 └── ros2_ws/
     └── src/
+        ├── lab-03-slam-integration-tberchanov/  # git submodule (Lab 3)
+        │   ├── slam_integration/            # world, EKF, slam_toolbox, AMCL, ATE scripts
+        │   ├── bags/                        # rosbags of each run
+        │   └── media/                       # report plots and screenshots
         ├── lab-02-custom-robot-tberchanov/  # git submodule (Lab 2)
         │   ├── custom_robot_lab/            # URDF robot, lidar + IMU, noise nodes
         │   └── media/                       # report plots, screenshots, CSV data

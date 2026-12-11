@@ -14,6 +14,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-jazzy-teleop-twist-keyboard \
         ros-jazzy-plotjuggler-ros \
         ros-jazzy-angles \
+        ros-jazzy-tf-transformations \
+        ros-jazzy-robot-localization \
+        ros-jazzy-slam-toolbox \
+        ros-jazzy-nav2-map-server \
+        ros-jazzy-nav2-amcl \
+        ros-jazzy-nav2-lifecycle-manager \
+        ros-jazzy-nav2-rviz-plugins \
     && rm -rf /var/lib/apt/lists/*
 
 RUN if [ ! -d /etc/ros/rosdep/sources.list.d ] || [ -z "$(ls -A /etc/ros/rosdep/sources.list.d 2>/dev/null)" ]; then \

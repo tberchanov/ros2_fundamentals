@@ -1,3 +1,6 @@
 [submodule "ros2_ws/src/lab-02-custom-robot-tberchanov"]
 	path = ros2_ws/src/lab-02-custom-robot-tberchanov
 	url = git@github.com:Autonomous-Intelligence-Group/lab-02-custom-robot-tberchanov.git
+[submodule "ros2_ws/src/lab-03-slam-integration-tberchanov"]
+	path = ros2_ws/src/lab-03-slam-integration-tberchanov
+	url = git@github.com:Autonomous-Intelligence-Group/lab-03-slam-integration-tberchanov.git
